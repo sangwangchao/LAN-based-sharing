@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>局域网文件共享系统</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="brandHome" title="返回根目录">
+      <img id="brandLogo" class="brand-logo hidden" alt="Logo" />
+      <span class="brand-icon" id="brandIcon">📁</span>
+      <span id="brandTitle" class="brand-title">局域网文件共享系统</span>
+    </div>
+
+    <div class="search-wrap">
+      <input id="globalSearchInput" type="search" placeholder="搜索文件名、备注或标签..." autocomplete="off" />
+      <button id="globalSearchBtn" class="btn btn-secondary btn-sm">搜索</button>
+    </div>
+
+    <div class="header-actions">
+      <span id="whitelistBadge" class="badge badge-trust hidden" title="当前终端 IP 在白名单内，可直接删除可见目录文件">受信任终端</span>
+      <a id="androidDownloadLink" class="btn btn-outline btn-sm hidden" target="_blank" rel="noopener">📱 下载 Android 端</a>
+      <button id="adminToggleBtn" class="btn btn-secondary btn-sm hidden">⚙️ 管理后台</button>
+      <button id="authBtn" class="btn btn-primary btn-sm">管理员登录</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 前台文件视图 -->
+    <section id="fileView">
+      <div class="status-bar">
+        <nav id="breadcrumbs" class="breadcrumbs" aria-label="路径导航"></nav>
+        <div id="quotaWidget" class="quota-widget hidden">
+          <div class="quota-text">
+            <span>目录容量</span>
+            <span id="quotaLabel">0 B / 不限</span>
+          </div>
+          <div class="quota-bar"><div id="quotaFill" class="quota-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <button id="btnUpload" class="btn btn-primary hidden">⬆️ 上传文件</button>
+          <input id="fileInput" type="file" multiple class="hidden" />
+          <button id="btnNewFolder" class="btn btn-secondary hidden">📁 新建文件夹</button>
+          <button id="btnNewFile" class="btn btn-secondary hidden">📄 新建文本</button>
+          <button id="btnBatchDownload" class="btn btn-secondary hidden" disabled>📦 打包下载</button>
+          <button id="btnRefresh" class="btn btn-outline">🔄 刷新</button>
+        </div>
+        <div class="toolbar-right">
+          <div id="tagFilterBar" class="tag-filter-bar"></div>
+        </div>
+      </div>
+
+      <div id="dropZone" class="drop-zone">
+        <div class="drop-overlay hidden" id="dropOverlay">松开鼠标即可上传到当前目录</div>
+
+        <div id="searchBanner" class="search-banner hidden">
+          <span id="searchBannerText"></span>
+          <button id="btnClearSearch" class="btn btn-sm btn-outline">返回目录浏览</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="file-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" id="checkAll" /></th>
+                <th>名称</th>
+                <th class="col-tags">标签 / 备注</th>
+                <th class="col-size">大小</th>
+                <th class="col-time">修改时间</th>
+                <th class="col-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="fileTableBody">
+              <tr><td colspan="6" class="empty-cell">正在加载文件列表...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="uploadProgressPanel" class="upload-progress hidden">
+        <div class="upload-progress-head">
+          <span id="uploadProgressTitle">正在上传...</span>
+          <span id="uploadProgressPct">0%</span>
+        </div>
+        <div class="progress-track"><div id="uploadProgressBar" class="progress-fill"></div></div>
+      </div>
+    </section>
+
+    <!-- 管理员控制台（7 大 Tab） -->
+    <section id="adminView" class="hidden">
+      <div class="admin-header">
+        <h2>⚙️ 管理员控制台</h2>
+        <button id="btnBackToFiles" class="btn btn-secondary btn-sm">← 返回文件管理</button>
+      </div>
+      <div class="admin-tabs" id="adminTabs">
+        <button class="tab-btn active" data-tab="acl">目录权限 (ACL)</button>
+        <button class="tab-btn" data-tab="whitelist">IP 白名单</button>
+        <button class="tab-btn" data-tab="trash">回收站</button>
+        <button class="tab-btn" data-tab="audit">审计日志</button>
+        <button class="tab-btn" data-tab="policy">上传与配额</button>
+        <button class="tab-btn" data-tab="releases">Android 版本发布</button>
+        <button class="tab-btn" data-tab="settings">系统设置与维护</button>
+      </div>
+      <div id="adminTabContent" class="admin-panel"></div>
+    </section>
+  </main>
+
+  <!-- 通用弹窗容器 -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div id="modalDialog" class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modalTitle">提示</h3>
+        <button id="modalClose" class="icon-btn" aria-label="关闭">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalFooter" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast 提示容器 -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/js/preview.js"></script>
+  <script src="/js/admin.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
