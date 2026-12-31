@@ -230,6 +230,7 @@
   function updateToolbarPermissions() {
     const p = state.dirPerms || {};
     document.getElementById('btnUpload').classList.toggle('hidden', !p.can_upload);
+    document.getElementById('uploadDropBanner').classList.toggle('hidden', !p.can_upload);
     document.getElementById('btnNewFolder').classList.toggle('hidden', !p.can_create);
     document.getElementById('btnNewFile').classList.toggle('hidden', !p.can_create);
     document.getElementById('btnBatchDownload').classList.toggle('hidden', !p.can_download);
@@ -797,6 +798,30 @@
   });
 
   document.getElementById('btnUpload').addEventListener('click', () => document.getElementById('fileInput').click());
+  document.getElementById('btnBannerUpload').addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('fileInput').click();
+  });
+  const uploadBanner = document.getElementById('uploadDropBanner');
+  uploadBanner.addEventListener('click', () => {
+    if (state.dirPerms?.can_upload) document.getElementById('fileInput').click();
+  });
+  ['dragenter', 'dragover'].forEach(ev => {
+    uploadBanner.addEventListener(ev, (e) => {
+      e.preventDefault();
+      if (state.dirPerms?.can_upload) uploadBanner.classList.add('drag-over');
+    });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    uploadBanner.addEventListener(ev, (e) => {
+      e.preventDefault();
+      uploadBanner.classList.remove('drag-over');
+    });
+  });
+  uploadBanner.addEventListener('drop', (e) => {
+    if (!state.dirPerms?.can_upload) return;
+    if (e.dataTransfer?.files?.length) handleFilesSelected(e.dataTransfer.files);
+  });
   document.getElementById('fileInput').addEventListener('change', (e) => {
     handleFilesSelected(e.target.files);
     e.target.value = '';

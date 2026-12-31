@@ -13,18 +13,18 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/acl"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/audit"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/dupcheck"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/handler"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/metadata"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/policy"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/quota"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/release"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/settings"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/trash"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/whitelist"
+	"lan-file-manager/internal/acl"
+	"lan-file-manager/internal/audit"
+	"lan-file-manager/internal/dupcheck"
+	"lan-file-manager/internal/handler"
+	"lan-file-manager/internal/metadata"
+	"lan-file-manager/internal/policy"
+	"lan-file-manager/internal/quota"
+	"lan-file-manager/internal/release"
+	"lan-file-manager/internal/settings"
+	"lan-file-manager/internal/store"
+	"lan-file-manager/internal/trash"
+	"lan-file-manager/internal/whitelist"
 )
 
 func envOr(key, fallback string) string {
@@ -106,17 +106,19 @@ func main() {
 		}
 	}
 
-	// Seed default guest ACL on "/" (read + download) if no ACL rules exist yet
+	// Seed default guest ACL on "/" (read + download + upload + create; no overwrite/rename/delete) if no ACL rules exist yet
 	if rules, err := st.ListACLRules(ctx); err == nil && len(rules) == 0 {
 		_, _ = st.UpsertACLRule(ctx, store.ACLRule{
-			SubjectType: "guest",
-			SubjectID:   "*",
-			PathPrefix:  "/",
-			CanRead:     true,
-			CanDownload: true,
-			CanUpload:   false,
-			CanCreate:   false,
-			CanDelete:   false,
+			SubjectType:  "guest",
+			SubjectID:    "*",
+			PathPrefix:   "/",
+			CanRead:      true,
+			CanDownload:  true,
+			CanUpload:    true,
+			CanCreate:    true,
+			CanOverwrite: false,
+			CanRename:    false,
+			CanDelete:    false,
 		})
 	}
 

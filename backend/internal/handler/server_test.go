@@ -18,18 +18,18 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/acl"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/audit"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/dupcheck"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/handler"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/metadata"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/policy"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/quota"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/release"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/settings"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/trash"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/whitelist"
+	"lan-file-manager/internal/acl"
+	"lan-file-manager/internal/audit"
+	"lan-file-manager/internal/dupcheck"
+	"lan-file-manager/internal/handler"
+	"lan-file-manager/internal/metadata"
+	"lan-file-manager/internal/policy"
+	"lan-file-manager/internal/quota"
+	"lan-file-manager/internal/release"
+	"lan-file-manager/internal/settings"
+	"lan-file-manager/internal/store"
+	"lan-file-manager/internal/trash"
+	"lan-file-manager/internal/whitelist"
 )
 
 func setupTestServer(t *testing.T) (*handler.Server, http.Handler, string) {
@@ -273,5 +273,46 @@ func TestAndroidAPKReleaseAndAuditCSV(t *testing.T) {
 	}
 	if !bytes.HasPrefix(csvRec.Body.Bytes(), []byte{0xEF, 0xBB, 0xBF}) {
 		t.Fatal("expected UTF-8 BOM prefix on exported CSV")
+	}
+}
+
+func TestWebGuestUploadAndConflictHandling(t *testing.T) {
+	_, h, repoRoot := setupTestServer(t)
+
+	uploadMultipart := func(dir, name, content, conflict string) *httptest.ResponseRecorder {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		_ = mw.WriteField("path", dir)
+		_ = mw.WriteField("conflict", conflict)
+		fw, _ := mw.CreateFormFile("file", name)
+		_, _ = fw.Write([]byte(content))
+		_ = mw.Close()
+		req := httptest.NewRequest("POST", "/api/files/upload", &buf)
+		req.RemoteAddr = "192.168.1.99:55555"
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Guest uploads a new file into /dropzone -> succeeds
+	rec := uploadMultipart("/dropzone", "demo.txt", "first version", "normal")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on guest upload, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Guest tries to overwrite without CanOverwrite -> 403 Forbidden
+	rec = uploadMultipart("/dropzone", "demo.txt", "overwrite attempt", "overwrite")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 on guest overwrite without permission, got %d", rec.Code)
+	}
+
+	// Guest uploads same name with rename -> saved as "demo (1).txt"
+	rec = uploadMultipart("/dropzone", "demo.txt", "second copy", "rename")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "demo (1).txt") {
+		t.Fatalf("expected auto-renamed file demo (1).txt, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(repoRoot, "dropzone", "demo (1).txt")); err != nil {
+		t.Fatalf("expected demo (1).txt on disk: %v", err)
 	}
 }
