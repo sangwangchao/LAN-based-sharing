@@ -1,0 +1,30 @@
+run:
+  timeout: 3m
+
+linters:
+  enable:
+    - gofmt
+    - govet
+    - ineffassign
+    - misspell
+    - revive
+    - staticcheck
+    - unused
+
+linters-settings:
+  revive:
+    rules:
+      - name: var-naming
+      - name: package-comments
+        disabled: true
+      - name: exported
+        disabled: true
+      - name: receiver-naming
+      - name: error-naming
+      - name: error-strings
+      - name: indent-error-flow
+
+issues:
+  exclude-dirs:
+    - internal/storage
+    - internal/archiver

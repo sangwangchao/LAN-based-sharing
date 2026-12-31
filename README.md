@@ -25,12 +25,12 @@
 ## 仓库结构
 
 ```text
-├── backend/              # Go 服务端（基于 FileGator v8.2.1 扩展，internal/ext/api/ 一功能一 handler 文件）
+├── backend/              # Go 服务端（标准扁平 internal/<domain>/ + internal/handler/<feature>.go，基于 FileGator v8.2.1）
 ├── frontend/             # 深度中文化 Web 客户端（app.js / preview.js / admin.js）
 ├── android/              # 原生 Android 客户端（Kotlin + Jetpack Compose）
 ├── deploy/               # Dockerfile（端口 7700，amd64/arm64）、docker-compose.yml、.env.example
 ├── docs/                 # DESIGN_SPEC.md（架构设计）与 SYNOLOGY_DEPLOY.md（群晖部署手册）
-└── .github/workflows/    # GitHub Actions CI（Go 单测 + 多架构 Docker + Android APK）
+└── .github/workflows/    # GitHub Actions CI（gofmt + go vet + Go 单测 + 多架构 Docker + Android APK）
 ```
 
 ## 快速开始

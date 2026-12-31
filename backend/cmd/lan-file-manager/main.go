@@ -13,18 +13,18 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/acl"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/api"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/apprelease"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/audit"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/db"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/dupcheck"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/ipwhitelist"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/metadata"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/quota"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/settings"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/trash"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/ext/uploadpolicy"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/acl"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/audit"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/dupcheck"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/handler"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/metadata"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/policy"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/quota"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/release"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/settings"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/trash"
+	"github.com/sangwangchao/LAN-based-sharing/backend/internal/whitelist"
 )
 
 func envOr(key, fallback string) string {
@@ -49,15 +49,15 @@ func main() {
 		}
 	}
 
-	// Database initialization: defaults to MariaDB/MySQL when DB_HOST is set, or MemoryStore for local dev.
-	var store db.Store
+	// Database initialization: defaults to MariaDB/MySQL when DB_HOST is set, or Memory for local dev.
+	var st store.Store
 	var err error
 	dbDriver := envOr("DB_DRIVER", "mysql")
 	if dbDriver == "memory" || os.Getenv("DB_HOST") == "" {
 		log.Printf("[db] DB_HOST not set or DB_DRIVER=memory; starting with in-memory store (dev mode)")
-		store = db.NewMemoryStore()
+		st = store.NewMemory()
 	} else {
-		store, err = db.NewMySQLStore(db.MySQLConfig{
+		st, err = store.NewMySQL(store.MySQLConfig{
 			Host:     os.Getenv("DB_HOST"),
 			Port:     envOr("DB_PORT", "3306"),
 			DBName:   envOr("DB_NAME", "lan_fileshare"),
@@ -69,10 +69,10 @@ func main() {
 		}
 		log.Printf("[db] connected to MariaDB/MySQL %s:%s/%s", os.Getenv("DB_HOST"), envOr("DB_PORT", "3306"), envOr("DB_NAME", "lan_fileshare"))
 	}
-	defer store.Close()
+	defer st.Close()
 
 	if envOr("AUTO_MIGRATE", "true") == "true" {
-		if err := store.Migrate(ctx); err != nil {
+		if err := st.Migrate(ctx); err != nil {
 			log.Fatalf("database migration failed: %v", err)
 		}
 		log.Printf("[db] schema migrations verified")
@@ -81,12 +81,12 @@ func main() {
 	// Seed default admin user if absent
 	adminUser := envOr("ADMIN_USERNAME", "admin")
 	adminPass := envOr("ADMIN_PASSWORD", "ChangeMeStrongPass123!")
-	if _, err := store.GetUserByUsername(ctx, adminUser); err == db.ErrNotFound {
+	if _, err := st.GetUserByUsername(ctx, adminUser); err == store.ErrNotFound {
 		hash, err := bcrypt.GenerateFromPassword([]byte(adminPass), bcrypt.DefaultCost)
 		if err != nil {
 			log.Fatalf("hash admin password: %v", err)
 		}
-		if _, err := store.UpsertUser(ctx, db.User{
+		if _, err := st.UpsertUser(ctx, store.User{
 			Username:     adminUser,
 			PasswordHash: string(hash),
 			Role:         "admin",
@@ -100,15 +100,15 @@ func main() {
 	// Seed initial trash retention days if configured
 	if daysStr := os.Getenv("TRASH_RETENTION_DAYS"); daysStr != "" {
 		if days, err := strconv.Atoi(daysStr); err == nil && days > 0 {
-			cur, _ := store.GetSettings(ctx)
+			cur, _ := st.GetSettings(ctx)
 			cur.TrashRetentionDays = days
-			_ = store.SaveSettings(ctx, cur)
+			_ = st.SaveSettings(ctx, cur)
 		}
 	}
 
 	// Seed default guest ACL on "/" (read + download) if no ACL rules exist yet
-	if rules, err := store.ListACLRules(ctx); err == nil && len(rules) == 0 {
-		_, _ = store.UpsertACLRule(ctx, db.ACLRule{
+	if rules, err := st.ListACLRules(ctx); err == nil && len(rules) == 0 {
+		_, _ = st.UpsertACLRule(ctx, store.ACLRule{
 			SubjectType: "guest",
 			SubjectID:   "*",
 			PathPrefix:  "/",
@@ -120,24 +120,24 @@ func main() {
 		})
 	}
 
-	aclSvc := acl.NewService(store)
-	wlSvc := ipwhitelist.NewService(store)
+	aclSvc := acl.New(st)
+	wlSvc := whitelist.New(st)
 	if initWL := os.Getenv("IP_WHITELIST_INIT"); initWL != "" {
 		_ = wlSvc.SeedFromEnv(ctx, initWL)
 	} else {
 		_ = wlSvc.Reload(ctx)
 	}
-	dupSvc := dupcheck.NewService(repoRoot, aclSvc)
+	dupSvc := dupcheck.New(repoRoot, aclSvc)
 	if n, err := dupSvc.Rebuild(); err == nil {
 		log.Printf("[dupcheck] indexed %d files", n)
 	}
-	trashSvc := trash.NewService(repoRoot, store)
-	auditSvc := audit.NewService(store)
-	policySvc := uploadpolicy.NewService(store)
-	quotaSvc := quota.NewService(repoRoot, store)
-	metaSvc := metadata.NewService(repoRoot, store, aclSvc)
-	releaseSvc := apprelease.NewService(releasesDir, store)
-	settingsSvc := settings.NewService(store)
+	trashSvc := trash.New(repoRoot, st)
+	auditSvc := audit.New(st)
+	policySvc := policy.New(st)
+	quotaSvc := quota.New(repoRoot, st)
+	metaSvc := metadata.New(repoRoot, st, aclSvc)
+	releaseSvc := release.New(releasesDir, st)
+	settingsSvc := settings.New(st)
 
 	// Background schedulers: hourly trash expiration purge & 10-min dupcheck SMB sync
 	go func() {
@@ -168,10 +168,10 @@ func main() {
 		webFS = os.DirFS(filepath.Clean("../frontend"))
 	}
 
-	srv := &api.Server{
+	srv := &handler.Server{
 		RepoRoot:     repoRoot,
 		CustomDir:    customDir,
-		Store:        store,
+		Store:        st,
 		ACL:          aclSvc,
 		Whitelist:    wlSvc,
 		DupCheck:     dupSvc,

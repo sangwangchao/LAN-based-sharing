@@ -1,6 +1,6 @@
 # 群晖 Docker 局域网文件管理系统（Web + Android）— 需求规格与技术架构设计文档
 
-> **文档状态**：修订评审稿（v1.3，已合入 Android 手动配置 IP/端口与跨版本覆盖升级绝不覆盖连接配置保障）  
+> **文档状态**：正式定稿（v1.4，已完成标准 Go 命名重构：扁平 `internal/<domain>/` + `internal/handler/<feature>.go` 一比一映射与静态检查门禁）  
 > **目标环境**：Synology DSM（Container Manager / Docker）+ 群晖现有 MariaDB / MySQL  
 > **服务端基座**：[filegator/filegator](https://github.com/filegator/filegator) `v8+`（Go + 原生 JS/HTML/CSS，MIT License）  
 > **双端形态**：Web 客户端（浏览器）+ 原生 Android 客户端（Kotlin + Jetpack Compose）  
@@ -92,43 +92,48 @@ flowchart TB
     SMB -.->|原生文件双向实时同步| FS
 ```
 
-### 3.1 仓库目录规划
+### 3.1 仓库目录规划（标准 Go 命名规范）
 
-后端 API 处理器目录 `backend/internal/ext/api/` 严格遵循“**文件名与功能名一一匹配**”；Web 前端保持精简合并；原生 Android 独立置于 `android/` 目录：
+后端采用标准 Go 扁平单词领域包 `backend/internal/<domain>/`（每个领域包主文件与包名一致），HTTP 处理器位于 `backend/internal/handler/`，去掉冗余 `_handler` 后缀并严格遵循“**功能模块与文件名一一匹配**”；Web 前端保持精简合并；原生 Android 独立置于 `android/` 目录：
 
 ```text
 e:\workspace\LAN-based-sharing\
-├── backend/                                    # FileGator v8 原生后端（最小侵入改动）
+├── backend/                                    # Go 服务端（基于 FileGator v8.2.1 存储内核扩展）
+│   ├── .golangci.yml                           # 标准 Go 静态检查与命名规范配置
+│   ├── cmd/lan-file-manager/main.go            # 服务启动入口（端口 7700）
 │   └── internal/
-│       └── ext/                                # 【新增】所有定制业务扩展
-│           ├── api/                            # 【严格按功能一一对应命名的 API 处理器】
-│           │   ├── router.go                   # 路由注册入口（仅做路由绑定）
-│           │   ├── auth_token_handler.go       # 双端登录/登出/Token 校验
-│           │   ├── bootstrap_handler.go        # 系统引导与当前身份/权限/开关状态
-│           │   ├── upload_preflight_handler.go # 上传预检（权限/校验/配额/同目录冲突/全局同名）
-│           │   ├── global_duplicate_check_handler.go # 文件名全局重复检查（重命名/独立校验）
-│           │   ├── quota_handler.go            # 目录与全局容量配额查询
-│           │   ├── file_tag_note_handler.go    # 文件备注与标签管理
-│           │   ├── file_search_handler.go      # 受控文件/备注/标签检索
-│           │   ├── app_release_handler.go      # Android 客户端版本检查与 APK 下载
-│           │   ├── admin_acl_handler.go        # 管理员-目录级 ACL 权限管理
-│           │   ├── admin_ip_whitelist_handler.go # 管理员-IP 白名单管理
-│           │   ├── admin_policy_handler.go     # 管理员-上传规则与容量配额策略
-│           │   ├── admin_trash_handler.go      # 管理员-回收站查询/还原/清理
-│           │   ├── admin_audit_log_handler.go  # 管理员-审计日志查询与 CSV 导出
-│           │   ├── admin_app_release_handler.go # 管理员-Android APK 上传与版本发布管理
-│           │   └── admin_settings_handler.go   # 管理员-品牌/全局同名开关/运维维护
-│           ├── db/                             # MariaDB 连接池、幂等迁移（embed SQL）
-│           ├── acl/                            # 目录级 ACL 引擎与权限中间件
-│           ├── ipwhitelist/                    # 单 IP / CIDR 白名单匹配服务
-│           ├── dupcheck/                       # 全仓库文件名索引与全局重复检查服务
-│           ├── trash/                          # 同卷原子软删除、永久删除、还原、定时清理
-│           ├── audit/                          # 审计日志记录、分页查询、CSV 导出
-│           ├── uploadpolicy/                   # 上传大小/扩展名校验、冲突重命名
-│           ├── quota/                          # 目录/全局配额扫描与 TTL 缓存
-│           ├── metadata/                       # 文件备注与标签 CRUD、检索、孤儿清理
-│           ├── apprelease/                     # Android APK 文件存储、SHA-256 与发版服务
-│           └── settings/                       # 品牌配置、全局同名检查开关、保留天数等动态设置
+│       ├── handler/                            # 【严格按功能一一对应命名的 Go 极简文件】
+│       │   ├── server.go                       # 路由绑定、身份中间件与响应辅助
+│       │   ├── auth.go                         # 双端登录/登出/Token 校验
+│       │   ├── bootstrap.go                    # 系统引导与当前身份/权限/开关状态
+│       │   ├── file.go                         # 核心文件列表/下载/上传/新建/重命名/删除
+│       │   ├── preflight.go                    # 上传预检（权限/校验/配额/同目录冲突/全局同名）
+│       │   ├── dupcheck.go                     # 文件名全局重复检查（重命名/独立校验）
+│       │   ├── quota.go                        # 目录与全局容量配额查询
+│       │   ├── metadata.go                     # 文件备注与标签管理
+│       │   ├── search.go                       # 受控文件/备注/标签检索
+│       │   ├── release.go                      # Android 客户端版本检查与 APK 下载
+│       │   ├── admin_acl.go                    # 管理员-目录级 ACL 权限管理
+│       │   ├── admin_whitelist.go              # 管理员-IP 白名单管理
+│       │   ├── admin_policy.go                 # 管理员-上传规则与容量配额策略
+│       │   ├── admin_trash.go                  # 管理员-回收站查询/还原/清理
+│       │   ├── admin_audit.go                  # 管理员-审计日志查询与 CSV 导出
+│       │   ├── admin_release.go                # 管理员-Android APK 上传与版本发布管理
+│       │   ├── admin_settings.go               # 管理员-品牌/全局同名开关/运维维护
+│       │   └── server_test.go                  # 全链路端到端集成测试
+│       ├── store/                              # 数据持久化（store.go / model.go / mysql.go / memory.go / migrations/）
+│       ├── acl/acl.go                          # 目录级 ACL 引擎（acl.New）
+│       ├── whitelist/whitelist.go              # 单 IP / CIDR 白名单匹配（whitelist.New）
+│       ├── dupcheck/dupcheck.go                # 全仓库文件名索引与全局重复检查（dupcheck.New）
+│       ├── trash/trash.go                      # 同卷原子软删除、永久删除、还原、定时清理（trash.New）
+│       ├── audit/audit.go                      # 审计日志记录、分页查询、CSV 导出（audit.New）
+│       ├── policy/policy.go                    # 上传大小/扩展名校验、冲突重命名（policy.New）
+│       ├── quota/quota.go                      # 目录/全局配额扫描与 TTL 缓存（quota.New）
+│       ├── metadata/metadata.go                # 文件备注与标签检索、孤儿清理（metadata.New）
+│       ├── release/release.go                  # Android APK 存储、SHA-256 与发版（release.New）
+│       ├── settings/settings.go                # 动态系统配置（settings.New）
+│       ├── storage/                            # FileGator v8.2.1 原生存储内核
+│       └── archiver/                           # FileGator v8.2.1 原生压缩归档内核
 ├── frontend/                                   # Web 客户端（模块保持精简合并）
 │   ├── index.html
 │   ├── assets/                                 # 品牌图标与样式主题
@@ -284,27 +289,28 @@ e:\workspace\LAN-based-sharing\
 
 ---
 
-## 7. 新增核心 API 契约规划（后端文件名与功能一一对应）
+## 7. 新增核心 API 契约规划（标准 Go 文件名与功能一一对应）
 
-> **命名与拆分约束**：后端扩展 API 位于 `backend/internal/ext/api/`，**严格遵守“每个功能模块对应唯一一个同功能名称的 `*_handler.go` 文件”**，同时服务 Web 端与原生 Android 端；Web 前端 JS 保持精简合并（`app.js` / `preview.js` / `admin.js`）。
+> **命名与拆分约束**：后端 HTTP 处理器位于 `backend/internal/handler/`，遵循标准 Go 命名规则（去掉冗余 `_handler` 后缀），**每个功能模块严格对应唯一一个同名 `.go` 文件**，同时服务 Web 端与原生 Android 端；Web 前端 JS 保持精简合并（`app.js` / `preview.js` / `admin.js`）。
 
-| 功能模块 | 对应后端文件名（`internal/ext/api/`） | 接口路径与方法 | 核心职责说明 |
+| 功能模块 | 对应后端文件名（`internal/handler/`） | 接口路径与方法 | 核心职责说明 |
 | :--- | :--- | :--- | :--- |
-| **双端登录与 Token 认证** | `auth_token_handler.go` | `POST /api/ext/auth/login`<br>`POST /api/ext/auth/logout`<br>`GET /api/ext/auth/me` | 支持 Web（Cookie）与 Android（Bearer Token）登录、登出与身份校验 |
-| **系统引导与身份权限** | `bootstrap_handler.go` | `GET /api/ext/bootstrap` | 返回站点品牌信息、当前直连 IP、身份（`guest`/`ip_whitelist`/`admin`）、直删/永久删除权限、全局同名检查开关状态、可见根目录与权限摘要 |
-| **上传预检与冲突检测** | `upload_preflight_handler.go` | `POST /api/ext/upload-preflight` | 上传前一次性校验权限、大小/扩展名、配额、同目录同名冲突（含 `can_overwrite`），并在开关开启时返回全局同名提醒清单（私有目录脱敏） |
-| **文件名全局重复检查** | `global_duplicate_check_handler.go` | `POST /api/ext/global-duplicate-check` | 供重命名、新建文件等独立场景检查全仓库是否存在同名文件，返回可见重复路径与脱敏受限计数 |
-| **目录与全局配额查询** | `quota_handler.go` | `GET /api/ext/quota?path=/dropzone` | 返回当前目录及全局已用空间/配额上限，供双端容量进度条展示 |
-| **文件备注与标签管理** | `file_tag_note_handler.go` | `GET /api/ext/tags`<br>`POST /api/ext/tags`<br>`PUT /api/ext/file-metadata` | 获取/创建标签列表，保存指定文件/目录的备注与标签关联 |
-| **受控文件与标签检索** | `file_search_handler.go` | `GET /api/ext/search` | 按文件名、备注关键字、标签集合跨目录检索，按当前用户 ACL 过滤 |
-| **Android 版本检查与下载** | `app_release_handler.go` | `GET /api/ext/app/android/latest`<br>`GET /api/ext/app/android/download/{id}` | 供 Android 端获取最新启用版本信息（含 `version_code`、`sha256`、`force_update`、更新日志）及流式下载 APK（支持 `Range` 续传） |
-| **目录级权限（ACL）管理** | `admin_acl_handler.go` | `GET/POST/PUT/DELETE /api/ext/admin/acl`<br>`POST /api/ext/admin/acl/simulate` | Web 管理员维护目录级 7 项权限规则与权限模拟测试 |
-| **IP 白名单管理** | `admin_ip_whitelist_handler.go` | `GET/POST/PUT/DELETE /api/ext/admin/ip-whitelist` | Web 管理员维护单个 IP / CIDR 白名单条目、启停开关、`allow_permanent_delete` 开关与备注 |
-| **上传与配额策略管理** | `admin_policy_handler.go` | `GET/PUT/DELETE /api/ext/admin/policies` | Web 管理员配置全局与目录容量配额、单文件大小上限、扩展名白/黑名单 |
-| **回收站管理** | `admin_trash_handler.go` | `GET /api/ext/admin/trash`<br>`POST /api/ext/admin/trash/{id}/restore`<br>`DELETE /api/ext/admin/trash/{id}`<br>`POST /api/ext/admin/trash/empty` | Web 管理员分页查看回收站记录、单条/批量还原、彻底删除、一键清空 |
-| **操作审计日志管理** | `admin_audit_log_handler.go` | `GET /api/ext/admin/audit-logs`<br>`GET /api/ext/admin/audit-logs/export.csv` | Web 管理员按时间/客户端/动作/IP/角色/路径分页查询审计日志，并导出 UTF-8 BOM CSV |
-| **Android 版本发布管理** | `admin_app_release_handler.go` | `GET /api/ext/admin/app-releases`<br>`POST /api/ext/admin/app-releases`<br>`PUT /api/ext/admin/app-releases/{id}`<br>`DELETE /api/ext/admin/app-releases/{id}` | Web 管理员上传新版本 `.apk`（自动计算 SHA-256 与文件大小）、编辑更新日志、切换启用/强制升级开关、下架删除旧版 |
-| **系统设置与运维维护** | `admin_settings_handler.go` | `GET/PUT /api/ext/admin/settings`<br>`POST /api/ext/admin/maintenance/cleanup-meta`<br>`POST /api/ext/admin/maintenance/recalc-quota`<br>`POST /api/ext/admin/maintenance/rebuild-dup-index` | 修改品牌名称/Logo、**全局同名文件检查开关**、回收站保留天数、管理员改密，以及触发孤儿元数据清理、配额重算、全局文件名索引重建 |
+| **核心文件操作** | `file.go` | `GET /api/files/list`<br>`GET /api/files/download`<br>`POST /api/files/batch-download`<br>`POST /api/files/upload`<br>`POST /api/files/create`<br>`POST /api/files/rename`<br>`POST /api/files/delete` | 目录浏览、下载/查看、批量打包、上传（含冲突策略）、新建、重命名、删除（回收站/永久删分流） |
+| **双端登录与 Token 认证** | `auth.go` | `POST /api/ext/auth/login`<br>`POST /api/ext/auth/logout`<br>`GET /api/ext/auth/me` | 支持 Web（Cookie）与 Android（Bearer Token）登录、登出与身份校验 |
+| **系统引导与身份权限** | `bootstrap.go` | `GET /api/ext/bootstrap` | 返回站点品牌信息、当前直连 IP、身份（`guest`/`ip_whitelist`/`admin`）、直删/永久删除权限、全局同名检查开关状态、可见根目录与权限摘要 |
+| **上传预检与冲突检测** | `preflight.go` | `POST /api/ext/upload-preflight` | 上传前一次性校验权限、大小/扩展名、配额、同目录同名冲突（含 `can_overwrite`），并在开关开启时返回全局同名提醒清单（私有目录脱敏） |
+| **文件名全局重复检查** | `dupcheck.go` | `POST /api/ext/global-duplicate-check` | 供重命名、新建文件等独立场景检查全仓库是否存在同名文件，返回可见重复路径与脱敏受限计数 |
+| **目录与全局配额查询** | `quota.go` | `GET /api/ext/quota?path=/dropzone` | 返回当前目录及全局已用空间/配额上限，供双端容量进度条展示 |
+| **文件备注与标签管理** | `metadata.go` | `GET /api/ext/tags`<br>`POST /api/ext/tags`<br>`PUT /api/ext/file-metadata` | 获取/创建标签列表，保存指定文件/目录的备注与标签关联 |
+| **受控文件与标签检索** | `search.go` | `GET /api/ext/search` | 按文件名、备注关键字、标签集合跨目录检索，按当前用户 ACL 过滤 |
+| **Android 版本检查与下载** | `release.go` | `GET /api/ext/app/android/latest`<br>`GET /api/ext/app/android/download/{id}` | 供 Android 端获取最新启用版本信息（含 `version_code`、`sha256`、`force_update`、更新日志）及流式下载 APK（支持 `Range` 续传） |
+| **目录级权限（ACL）管理** | `admin_acl.go` | `GET/POST/PUT/DELETE /api/ext/admin/acl`<br>`POST /api/ext/admin/acl/simulate` | Web 管理员维护目录级 7 项权限规则与权限模拟测试 |
+| **IP 白名单管理** | `admin_whitelist.go` | `GET/POST/PUT/DELETE /api/ext/admin/ip-whitelist` | Web 管理员维护单个 IP / CIDR 白名单条目、启停开关、`allow_permanent_delete` 开关与备注 |
+| **上传与配额策略管理** | `admin_policy.go` | `GET/PUT/DELETE /api/ext/admin/policies` | Web 管理员配置全局与目录容量配额、单文件大小上限、扩展名白/黑名单 |
+| **回收站管理** | `admin_trash.go` | `GET /api/ext/admin/trash`<br>`POST /api/ext/admin/trash/{id}/restore`<br>`DELETE /api/ext/admin/trash/{id}`<br>`POST /api/ext/admin/trash/empty` | Web 管理员分页查看回收站记录、单条/批量还原、彻底删除、一键清空 |
+| **操作审计日志管理** | `admin_audit.go` | `GET /api/ext/admin/audit-logs`<br>`GET /api/ext/admin/audit-logs/export.csv` | Web 管理员按时间/客户端/动作/IP/角色/路径分页查询审计日志，并导出 UTF-8 BOM CSV |
+| **Android 版本发布管理** | `admin_release.go` | `GET /api/ext/admin/app-releases`<br>`POST /api/ext/admin/app-releases`<br>`PUT /api/ext/admin/app-releases/{id}`<br>`DELETE /api/ext/admin/app-releases/{id}` | Web 管理员上传新版本 `.apk`（自动计算 SHA-256 与文件大小）、编辑更新日志、切换启用/强制升级开关、下架删除旧版 |
+| **系统设置与运维维护** | `admin_settings.go` | `GET/PUT /api/ext/admin/settings`<br>`POST /api/ext/admin/maintenance/cleanup-meta`<br>`POST /api/ext/admin/maintenance/recalc-quota`<br>`POST /api/ext/admin/maintenance/rebuild-dup-index` | 修改品牌名称/Logo、**全局同名文件检查开关**、回收站保留天数、管理员改密，以及触发孤儿元数据清理、配额重算、全局文件名索引重建 |
 
 ---
 

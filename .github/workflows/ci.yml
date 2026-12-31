@@ -16,6 +16,18 @@ jobs:
         with:
           go-version: "1.23"
           cache-dependency-path: backend/go.sum
+      - name: Check Go formatting (gofmt)
+        working-directory: backend
+        run: |
+          unformatted=$(gofmt -l cmd internal/acl internal/audit internal/dupcheck internal/handler internal/metadata internal/policy internal/quota internal/release internal/settings internal/store internal/trash internal/whitelist)
+          if [ -n "$unformatted" ]; then
+            echo "Files not formatted with gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Run Go vet
+        working-directory: backend
+        run: go vet ./...
       - name: Run Go unit tests
         working-directory: backend
         run: go test -race -v ./...
