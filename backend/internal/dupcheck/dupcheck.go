@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/acl"
+	"lan-file-manager/internal/acl"
 )
 
 type CheckResult struct {

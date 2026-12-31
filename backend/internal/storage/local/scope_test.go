@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
+	"lan-file-manager/internal/storage"
 )
 
 // setupTree builds a repository with two user homes and an admin-only folder.

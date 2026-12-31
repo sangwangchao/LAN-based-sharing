@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/store"
 )
 
 func parseAuditFilter(r *http.Request) store.AuditFilter {

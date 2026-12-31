@@ -3,8 +3,8 @@ package handler
 import (
 	"net/http"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/acl"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/acl"
+	"lan-file-manager/internal/store"
 )
 
 func (s *Server) handleAdminPolicyList(w http.ResponseWriter, r *http.Request) {

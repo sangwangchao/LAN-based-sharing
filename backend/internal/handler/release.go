@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/store"
 )
 
 func (s *Server) handleAppReleaseLatest(w http.ResponseWriter, r *http.Request) {

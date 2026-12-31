@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/store"
 )
 
 type MatchResult struct {

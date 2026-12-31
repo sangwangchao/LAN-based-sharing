@@ -14,7 +14,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
+	"lan-file-manager/internal/storage"
 )
 
 // Root grants unrestricted access to a directory tree.

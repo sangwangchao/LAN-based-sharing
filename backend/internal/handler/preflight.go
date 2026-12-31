@@ -6,8 +6,8 @@ import (
 	"path"
 	"path/filepath"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/dupcheck"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/policy"
+	"lan-file-manager/internal/dupcheck"
+	"lan-file-manager/internal/policy"
 )
 
 type uploadPreflightFile struct {

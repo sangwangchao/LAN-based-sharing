@@ -18,7 +18,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
+	"lan-file-manager/internal/storage"
 )
 
 // maxEntryName bounds an entry name. Zip files can claim enormous names and

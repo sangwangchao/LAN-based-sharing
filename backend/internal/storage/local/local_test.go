@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
+	"lan-file-manager/internal/storage"
 )
 
 func newRoot(t *testing.T) *Root {

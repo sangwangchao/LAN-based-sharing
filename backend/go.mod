@@ -1,4 +1,4 @@
-module github.com/sangwangchao/LAN-based-sharing/backend
+module lan-file-manager
 
 go 1.23.0
 

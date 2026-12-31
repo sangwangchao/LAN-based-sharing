@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
+	"lan-file-manager/internal/storage"
 )
 
 // Browse lists the immediate subdirectories of an absolute server path.

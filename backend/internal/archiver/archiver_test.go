@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage/local"
+	"lan-file-manager/internal/storage"
+	"lan-file-manager/internal/storage/local"
 )
 
 // newFS returns a local storage view over a temporary directory.

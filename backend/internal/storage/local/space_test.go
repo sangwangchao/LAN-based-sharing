@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
+	"lan-file-manager/internal/storage"
 )
 
 func TestFreeSpaceReportsTheRootFilesystem(t *testing.T) {

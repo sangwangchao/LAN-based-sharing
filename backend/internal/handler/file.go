@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/acl"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/policy"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/acl"
+	"lan-file-manager/internal/policy"
+	"lan-file-manager/internal/store"
 )
 
 type fileListItem struct {

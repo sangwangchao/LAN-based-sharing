@@ -3,8 +3,8 @@ package handler
 import (
 	"net/http"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/whitelist"
+	"lan-file-manager/internal/store"
+	"lan-file-manager/internal/whitelist"
 )
 
 func (s *Server) handleAdminIPWhitelistList(w http.ResponseWriter, r *http.Request) {

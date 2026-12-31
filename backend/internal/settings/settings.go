@@ -3,7 +3,7 @@ package settings
 import (
 	"context"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/store"
 )
 
 type Service struct {

@@ -5,7 +5,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/store"
 )
 
 const TrashDirName = ".filegator_trash"

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/storage"
+	"lan-file-manager/internal/storage"
 )
 
 // Format selects the archive container and compression. Zip, tar and

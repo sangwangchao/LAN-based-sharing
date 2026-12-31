@@ -3,7 +3,7 @@ package handler
 import (
 	"net/http"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/store"
 )
 
 func (s *Server) handleAdminSettingsGet(w http.ResponseWriter, r *http.Request) {

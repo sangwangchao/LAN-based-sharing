@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/acl"
-	"github.com/sangwangchao/LAN-based-sharing/backend/internal/store"
+	"lan-file-manager/internal/acl"
+	"lan-file-manager/internal/store"
 )
 
 type Service struct {
