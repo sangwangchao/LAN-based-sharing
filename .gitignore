@@ -28,8 +28,9 @@ backend/lan-file-manager.exe
 coverage.txt
 
 # Runtime data & local testing mounts
-data/
-tmp/
+/data/
+/backend/data/
+/tmp/
 .filegator_trash/
 
 # Android / Gradle build artifacts
